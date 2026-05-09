@@ -23,14 +23,12 @@ class PlannerCompiler:
     @retry(
         stop=stop_after_attempt(5),
         wait=wait_exponential(multiplier=1, min=4, max=20),
-        retry=retry_if_exception_type((httpx.HTTPStatusError, httpx.RequestError, Exception)),
+        retry=retry_if_exception_type((httpx.HTTPStatusError, httpx.RequestError)),
         reraise=True
     )
     async def _call_llm(self, messages: list, tools: list) -> dict:
         """Internal helper to call the LLM with raw response handling and retries."""
         try:
-            # We use a direct httpx call to have full control over parsing and avoid 
-            # library-level Pydantic validation which often fails on Gemini's finish_reason.
             async with httpx.AsyncClient() as http_client:
                 resp = await http_client.post(
                     f"{self.client.base_url}chat/completions",
@@ -56,6 +54,12 @@ class PlannerCompiler:
             print(f"LLM Call Error: {e}")
             raise e
 
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=2, min=5, max=60),
+        retry=retry_if_exception_type((httpx.HTTPStatusError, httpx.RequestError, ValueError)),
+        reraise=True
+    )
     async def generate_script(self, ledger_json: str, image_path: Optional[str] = None) -> Tuple[CSGScript, str]:
         # Extract the current script from the ledger to enable progressive design
         ledger_data = json.loads(ledger_json)
@@ -103,80 +107,56 @@ class PlannerCompiler:
             }
         ]
 
-        # Use 'auto' to allow the model to provide the Thinking/Planning text in 'content'
-        tool_choice = "auto"
+        try:
+            response_json = await self._call_llm(messages, tools)
 
-        last_error = ""
-        for attempt in range(3):
-            try:
-                if last_error:
-                    messages.append({"role": "user", "content": f"CRITICAL FAILURE: {last_error}. You MUST use the 'submit_csg_script' tool. Ensure the 'shapes' list is NOT empty."})
+            if 'choices' not in response_json or not response_json['choices']:
+                raise ValueError("Empty or malformed response.")
 
-                async with httpx.AsyncClient() as http_client:
-                    resp = await http_client.post(
-                        f"{self.client.base_url}chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {self.client.api_key}",
-                            "Content-Type": "application/json"
-                        },
-                        json={
-                            "model": self.model,
-                            "messages": messages,
-                            "tools": tools,
-                            "tool_choice": tool_choice
-                        },
-                        timeout=120.0
-                    )
-                    resp.raise_for_status()
-                    response_json = resp.json()
-
-                if 'choices' not in response_json or not response_json['choices']:
-                    raise ValueError("Empty or malformed response.")
-
-                choice = response_json['choices'][0]
-                message = choice.get('message', {})
-                thinking_text = message.get('content', '')
+            choice = response_json['choices'][0]
+            message = choice.get('message', {})
+            thinking_text = message.get('content', '')
+            
+            # 1. Try Tool Calls (Preferred)
+            if 'tool_calls' in message and message['tool_calls']:
+                tool_call = message['tool_calls'][0]
+                arguments_str = tool_call['function']['arguments']
+                print(f"DEBUG: Tool Call Arguments: {arguments_str[:200]}...")
+                arguments = json.loads(arguments_str)
+                script = CSGScript.model_validate(arguments)
+            # 2. Resilient Fallback (If it returned RAW JSON instead of a tool call)
+            else:
+                if not thinking_text:
+                    raise ValueError("No tool_calls or content found in response.")
                 
-                # 1. Try Tool Calls (Preferred)
-                if 'tool_calls' in message and message['tool_calls']:
-                    tool_call = message['tool_calls'][0]
-                    arguments_str = tool_call['function']['arguments']
-                    print(f"DEBUG: Tool Call Arguments: {arguments_str[:200]}...")
-                    arguments = json.loads(arguments_str)
-                    script = CSGScript.model_validate(arguments)
-                # 2. Resilient Fallback (If it returned RAW JSON instead of a tool call)
-                else:
-                    if not thinking_text:
-                        raise ValueError("No tool_calls or content found in response.")
+                # Robust JSON extraction
+                json_str = ""
+                if "```json" in thinking_text:
+                    json_str = thinking_text.split("```json")[1].split("```")[0].strip()
+                elif "{" in thinking_text and "}" in thinking_text:
+                    start = thinking_text.find("{")
+                    end = thinking_text.rfind("}") + 1
+                    json_str = thinking_text[start:end]
+                
+                if not json_str:
+                    # If we have thinking text but no JSON, it's a conversational failure
+                    # We raise ValueError to trigger the retry with a specific prompt
+                    messages.append({"role": "assistant", "content": thinking_text})
+                    messages.append({"role": "user", "content": "You provided the thoughts but did not call 'submit_csg_script'. Please call the tool now with the full script."})
+                    raise ValueError("Model returned conversational text instead of a tool call.")
                     
-                    # Robust JSON extraction
-                    json_str = ""
-                    if "```json" in thinking_text:
-                        json_str = thinking_text.split("```json")[1].split("```")[0].strip()
-                    elif "{" in thinking_text and "}" in thinking_text:
-                        start = thinking_text.find("{")
-                        end = thinking_text.rfind("}") + 1
-                        json_str = thinking_text[start:end]
-                    
-                    if not json_str:
-                        raise ValueError("Model returned conversational text instead of a tool call.")
-                        
-                    script = CSGScript.model_validate_json(json_str)
-                    # Clean up thinking text if it contains the JSON block
-                    thinking_text = thinking_text.split("```json")[0].strip() if "```json" in thinking_text else thinking_text.split("{")[0].strip()
-                
-                if not script.shapes:
-                    raise ValueError("LLM generated an empty script (no shapes).")
-                
-                return script, thinking_text
+                script = CSGScript.model_validate_json(json_str)
+                # Clean up thinking text if it contains the JSON block
+                thinking_text = thinking_text.split("```json")[0].strip() if "```json" in thinking_text else thinking_text.split("{")[0].strip()
+            
+            if not script.shapes:
+                raise ValueError("LLM generated an empty script (no shapes).")
+            
+            return script, thinking_text
 
-            except Exception as e:
-                last_error = str(e)
-                print(f"Planner Attempt {attempt} failed: {last_error}")
-                if attempt == 2:
-                    raise e
-        
-        raise ValueError("Failed to generate script after multiple attempts.")
+        except Exception as e:
+            print(f"Planner Error: {e}")
+            raise e
 
     def _has_cycles(self, script: CSGScript) -> bool:
         # Kahn's algorithm or DFS for cycle detection in anchors

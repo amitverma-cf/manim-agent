@@ -4,7 +4,17 @@ from .script_schema import CSGScript
 
 class AuditorViolation(BaseModel):
     id: str
-    type: Literal["Zero-Mass", "Bounds", "Redundant-Occlusion"]
+    type: Literal[
+        "Zero-Mass",
+        "Bounds",
+        "Redundant-Occlusion",
+        "Relationship-Gap",
+        "Containment",
+        "Orientation",
+        "Missing-Role",
+        "Connectivity",
+        "Schema",
+    ]
     message: str
 
 class DirectorCritique(BaseModel):
@@ -17,7 +27,17 @@ class EngineCrash(BaseModel):
     message: str
 
 class LedgerEntry(BaseModel):
-    type: Literal["script", "auditor_violation", "director_critique", "engine_crash", "thinking"]
+    type: Literal[
+        "script",
+        "normalized_script",
+        "resolved_state",
+        "repair_packet",
+        "auditor_violation",
+        "director_critique",
+        "engine_crash",
+        "thinking",
+        "prompt_classification",
+    ]
     data: Any # Will be one of the above models or dict
 
 class Cycle(BaseModel):

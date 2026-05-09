@@ -14,6 +14,7 @@ class OffsetPolar(BaseModel):
 class Anchor(BaseModel):
     target: str
     point: Literal["center", "n", "s", "e", "w", "ne", "nw", "se", "sw"]
+    child_point: Literal["center", "n", "s", "e", "w", "ne", "nw", "se", "sw"] = "center"
     offset: Union[OffsetCartesian, OffsetPolar] = Field(default_factory=OffsetCartesian)
 
 class Style(BaseModel):
@@ -87,6 +88,7 @@ class ToolShape(BaseModel):
     # Placement
     anchor_target: str = "" # Empty means root
     anchor_point: Literal["center", "n", "s", "e", "w", "ne", "nw", "se", "sw"] = "center"
+    child_anchor: Literal["center", "n", "s", "e", "w", "ne", "nw", "se", "sw"] = "center"
     offset_x: float = 0.0
     offset_y: float = 0.0
     
@@ -127,6 +129,7 @@ class ToolShape(BaseModel):
         anchor = Anchor(
             target=self.anchor_target,
             point=self.anchor_point,
+            child_point=self.child_anchor,
             offset=OffsetCartesian(x=self.offset_x, y=self.offset_y)
         )
             

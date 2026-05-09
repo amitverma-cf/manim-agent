@@ -7,5 +7,5 @@ local
 scripts/
 output/render_*.png
 output/temp_*.svg
+tests
 uv.lock
-.aider*

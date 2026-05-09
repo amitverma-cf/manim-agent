@@ -36,7 +36,21 @@ class LedgerManager:
         self._persist()
         return cycle
 
-    def append_entry(self, entry_type: Literal["script", "auditor_violation", "director_critique", "engine_crash"], data: Any):
+    def append_entry(
+        self,
+        entry_type: Literal[
+            "script",
+            "normalized_script",
+            "resolved_state",
+            "repair_packet",
+            "auditor_violation",
+            "director_critique",
+            "engine_crash",
+            "thinking",
+            "prompt_classification",
+        ],
+        data: Any
+    ):
         if not self.ledger or not self.ledger.cycles:
             raise RuntimeError("Ledger not initialized or no active cycle.")
         

@@ -95,10 +95,22 @@ def _resolve_scene_v2(shapes: List[Shape]) -> Dict[str, ResolvedShape]:
                     dx, dy = resolve_polar(offset.angle, offset.distance * avg_radius)
                     offset_resolved = np.array([dx, dy])
                 
-                s_res.origin = global_anchor + (parent.rotation_matrix @ (offset_resolved * parent.total_scale))
+                # CHILD ANCHOR SHIFT
+                # Calculate where the child's anchor point is in its LOCAL space (centered at 0,0)
+                child_anchor_local = get_anchor_point_local(s_res.local_geometry.bounds, s_def.anchor.child_point) if s_res.local_geometry else (0,0)
+                child_anchor_vec = np.array(child_anchor_local)
+                
+                # Apply parent's scale/rotation to the offset
+                world_offset = parent.rotation_matrix @ (offset_resolved * parent.total_scale)
+                
+                # Determine child's cumulative rotation/scale first
                 s_res.cumulative_angle = parent.cumulative_angle + s_def.rotation
-                s_res.rotation_matrix = parent.rotation_matrix @ get_rotation_matrix(s_def.rotation)
+                s_res.rotation_matrix = get_rotation_matrix(s_res.cumulative_angle)
                 s_res.total_scale = parent.total_scale * (np.array(s_def.scale) if isinstance(s_def.scale, list) else s_def.scale)
+
+                # Shift origin so child's anchor aligns with target
+                # origin + (child_rot @ (child_anchor * child_scale)) = global_anchor + world_offset
+                s_res.origin = global_anchor + world_offset - (s_res.rotation_matrix @ (child_anchor_vec * s_res.total_scale))
 
     # --- PASS 2: GEOMETRY (Instantiate & Booleans) ---
     geom_adj: Dict[str, List[str]] = {s.id: [] for s in shapes}
