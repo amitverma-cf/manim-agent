@@ -17,7 +17,7 @@ class EngineCrash(BaseModel):
     message: str
 
 class LedgerEntry(BaseModel):
-    type: Literal["script", "auditor_violation", "director_critique", "engine_crash"]
+    type: Literal["script", "auditor_violation", "director_critique", "engine_crash", "thinking"]
     data: Any # Will be one of the above models or dict
 
 class Cycle(BaseModel):

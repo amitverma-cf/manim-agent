@@ -24,39 +24,66 @@ def render_scene(resolved_shapes: Dict[str, ResolvedShape], output_svg_path: str
     svg_footer = '</svg>'
     
     paths = []
-    # Plan says: "Standard CSG" - usually we render shapes in order or by visibility
     for sid, res in resolved_shapes.items():
         if not res.is_visible or res.world_geometry is None:
             continue
             
+        geom = res.world_geometry
+        if geom.is_empty:
+            print(f"Engine Debug: Shape '{sid}' is empty. Skipping path.")
+            continue
+            
+        print(f"Engine Debug: Rendering '{sid}' ({geom.geom_type}, area={geom.area:.1f})")
+        
         style = res.shape_def.style
         fill = style.fill or "none"
         stroke = style.stroke or "none"
         stroke_width = style.stroke_width or 0
         opacity = style.opacity or 1.0
         
-        # Convert shapely polygon to SVG path data
-        geoms = [res.world_geometry] if res.world_geometry.geom_type == 'Polygon' else list(res.world_geometry.geoms)
+        # Robust decomposition of geometry
+        if geom.geom_type == 'Polygon':
+            geoms = [geom]
+        elif geom.geom_type == 'MultiPolygon':
+            geoms = list(geom.geoms)
+        elif geom.geom_type == 'GeometryCollection':
+            geoms = [g for g in geom.geoms if g.geom_type in ['Polygon', 'MultiPolygon']]
+            # Flatten if needed
+            flat_geoms = []
+            for g in geoms:
+                if g.geom_type == 'Polygon': flat_geoms.append(g)
+                else: flat_geoms.extend(list(g.geoms))
+            geoms = flat_geoms
+        else:
+            # Skip non-polygonal types for SVG fill/stroke paths
+            continue
         
         path_data_parts = []
-        for geom in geoms:
+        for g in geoms:
+            if g.is_empty or not hasattr(g, 'exterior') or g.exterior is None:
+                continue
+                
             # Exterior
-            coords = list(geom.exterior.coords)
+            coords = list(g.exterior.coords)
             if not coords: continue
             
-            p_data = f"M {coords[0][0]} {coords[0][1]} "
+            p_data = f"M {coords[0][0]:.2f} {coords[0][1]:.2f} "
             for p in coords[1:]:
-                p_data += f"L {p[0]} {p[1]} "
+                p_data += f"L {p[0]:.2f} {p[1]:.2f} "
             p_data += "Z "
             
             # Interiors (Holes)
-            for interior in geom.interiors:
+            for interior in g.interiors:
                 icoords = list(interior.coords)
-                p_data += f"M {icoords[0][0]} {icoords[0][1]} "
+                if not icoords: continue
+                p_data += f"M {icoords[0][0]:.2f} {icoords[0][1]:.2f} "
                 for p in icoords[1:]:
-                    p_data += f"L {p[0]} {p[1]} "
+                    p_data += f"L {p[0]:.2f} {p[1]:.2f} "
                 p_data += "Z "
             path_data_parts.append(p_data)
+
+        if not path_data_parts:
+            continue
 
         full_path_data = " ".join(path_data_parts)
         path_tag = f'<path d="{full_path_data}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_width}" fill-opacity="{opacity}" stroke-opacity="{opacity}" />'

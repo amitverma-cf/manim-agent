@@ -33,7 +33,7 @@ def get_anchor_point_local(bbox: Tuple[float, float, float, float], point_name: 
     minx, miny, maxx, maxy = bbox
     midx = (minx + maxx) / 2
     midy = (miny + maxy) / 2
-    
+
     mapping = {
         "center": (midx, midy),
         "n": (midx, miny),
@@ -46,3 +46,18 @@ def get_anchor_point_local(bbox: Tuple[float, float, float, float], point_name: 
         "sw": (minx, maxy)
     }
     return mapping.get(point_name, (midx, midy))
+
+def get_geometry_complexity(geom) -> int:
+    """Calculates total vertex count for a Shapely geometry (Polygon or MultiPolygon)."""
+    if geom is None:
+        return 0
+    if hasattr(geom, "geom_type"):
+        if geom.geom_type == 'Polygon':
+            count = len(geom.exterior.coords)
+            for interior in geom.interiors:
+                count += len(interior.coords)
+            return count
+        elif geom.geom_type == 'MultiPolygon':
+            return sum(get_geometry_complexity(g) for g in geom.geoms)
+    return 0
+

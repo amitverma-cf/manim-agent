@@ -21,8 +21,6 @@ class Pipeline:
         self.ledger_manager.initialize_ledger(prompt)
         print(f"Session initialized: {self.ledger_manager.session_dir}")
 
-        best_score = float('inf')
-        best_cycle_data = None
         last_png_path = None
 
         for i in range(max_cycles):
@@ -32,9 +30,12 @@ class Pipeline:
             # 1. Planner
             ledger_json = self.ledger_manager.serialize_for_llm()
             try:
-                # V2 Improvement: Multimodal planning
-                script = await self.planner.generate_script(ledger_json, image_path=last_png_path)
+                # V2 Improvement: Multimodal planning with Thinking Layer
+                script, thinking = await self.planner.generate_script(ledger_json, image_path=last_png_path)
                 self.ledger_manager.append_entry("script", script)
+                if thinking:
+                    print(f"\n--- Thinking & Plan ---\n{thinking}\n")
+                    self.ledger_manager.append_entry("thinking", {"text": thinking})
                 print(f"Planner: {script.cycle_summary}")
             except Exception as e:
                 print(f"Planner Error: {e}")
@@ -43,7 +44,7 @@ class Pipeline:
 
             # 2. Engine
             try:
-                resolved_shapes = resolve_scene(script.shapes)
+                resolved_shapes = resolve_scene(script.get_real_shapes())
                 
                 cycle_dir = self.ledger_manager.get_current_cycle_dir()
                 svg_path = cycle_dir / f"cycle_{i}.svg"
@@ -68,52 +69,25 @@ class Pipeline:
                 for v in violations:
                     self.ledger_manager.append_entry("auditor_violation", v.model_dump())
                 
-                # Scoring for Best-of (V2)
-                score = len(violations) * 100
-                if score < best_score:
-                    best_score = score
-                    best_cycle_data = (svg_path, png_path, i)
-                continue # Skip VLM, fix geometry first
-
             # 4. VLM Art Director
             vlm_text = self.vlm_client.get_critique(prompt, str(png_path))
             approved, critiques = parse_vlm_critique(vlm_text)
             
-            # Scoring for Best-of (V2)
-            # Complexity = sum of vertices
-            total_complexity = 0
-            for res in resolved_shapes.values():
-                if res.is_visible and res.world_geometry:
-                    total_complexity += len(res.world_geometry.exterior.coords)
-                    for interior in res.world_geometry.interiors:
-                        total_complexity += len(interior.coords)
-            
-            score = (len(critiques) * 10) + (total_complexity * 0.1)
-            if score < best_score:
-                best_score = score
-                best_cycle_data = (svg_path, png_path, i)
-
-            if approved:
+            if approved and not violations:
                 print("Art Director: APPROVED!")
                 self.ledger_manager.set_status("completed")
-                self._save_final(svg_path, png_path)
                 return
             else:
-                print(f"Art Director: {len(critiques)} critiques found.")
+                if approved and violations:
+                    print("Art Director: Approved visually, but geometry violations exist. Fixing...")
+                else:
+                    print(f"Art Director: {len(critiques)} critiques found.")
+                
                 for c in critiques:
                     self.ledger_manager.append_entry("director_critique", c.model_dump())
 
-        print(f"\nMax cycles reached. Restoring best cycle {best_cycle_data[2]} with score {best_score:.2f}")
-        self._save_final(best_cycle_data[0], best_cycle_data[1])
+        print(f"\nMax cycles reached. All iterations are available in: {self.ledger_manager.session_dir / 'cycles'}")
         self.ledger_manager.set_status("completed")
-
-    def _save_final(self, svg_path: Path, png_path: Path):
-        import shutil
-        final_svg = self.ledger_manager.session_dir / "final.svg"
-        final_png = self.ledger_manager.session_dir / "final.png"
-        shutil.copy(svg_path, final_svg)
-        shutil.copy(png_path, final_png)
-        print(f"Final output saved to {final_svg}")
 
 if __name__ == "__main__":
     import sys

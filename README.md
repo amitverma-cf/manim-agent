@@ -6,70 +6,47 @@ An autonomous **REPL Agent** that designs high-quality vector graphics through a
 
 - **Autonomous REPL Workflow:** Operates as a self-correcting loop that treats vector graphics as code to be executed, inspected, and refined.
 - **Visual Intelligence (Multimodal):** The agent "sees" its own rendered output (PNG) in every cycle to improve spatial awareness and aesthetic balance.
-- **Parametric CSG Engine:** Uses Shapely to perform robust Boolean operations (Union, Difference, Intersection) on complex polygons and primitives.
-- **Relative Dependency Graph:** Shapes are positioned using a parent-child anchor system (Cartesian or Polar), allowing for stable, scalable designs.
+- **Advanced Geometry Resolver:** 
+  - **Topological Sorting:** Automatically resolves shape dependencies (Anchors, Instantiations, Booleans) in the correct order.
+  - **Absolute Pixel Offsets:** Child shapes are positioned using absolute pixel offsets relative to parent anchor points, ensuring precision.
+- **Intuitive Boolean Logic:** Supports "Targeted" booleans (e.g., "I am a hole, subtract me from the body") and multi-step boolean chains.
 - **Automated Art Director (VLM):** A multimodal VLM analyzes every cycle to provide structured visual feedback on composition, color, and symmetry.
-- **Deterministic Auditor:** Automatically detects technical violations like zero-mass shapes, canvas overflows, and redundant occlusions.
-- **Best-of Selection:** Heuristic scoring system ensures the agent returns the most successful iteration, even if it fails to reach "final approval."
+- **Deterministic Auditor:** Scans geometry for technical violations like zero-mass shapes and canvas overflows.
 
 ## 🏗️ Architecture
 
-The project follows a recursive **Plan -> Act -> Validate -> Critique** lifecycle:
+1.  **Planner (LLM):** Generates a flattened CSG script optimized for LLM reasoning.
+2.  **Engine (Geometry):** A Shapely-based resolver that handles parametric transforms and booleans.
+3.  **Auditor (Structural):** Performs automated geometric validation.
+4.  **Director (VLM):** Provides high-level artistic critique and approvals.
+5.  **Ledger:** A persistent JSON transaction log managing the session lifecycle.
 
-1.  **Planner (LLM):** Generates a declarative CSG script based on the prompt and history.
-2.  **Engine (Geometry):** Resolves the anchor graph and executes Boolean operations to produce SVG/PNG files.
-3.  **Auditor (Structural):** Scans the geometry for mathematical validity.
-4.  **Director (VLM):** Provides visual analysis and artistic guidance.
-5.  **Ledger:** A persistent JSON transaction log that manages the full session state.
+## 🎮 CSG Script Schema (Flattened)
+
+The agent uses a hyper-flattened schema to maximize LLM performance:
+
+| Field | Description |
+| :--- | :--- |
+| `id` | Unique identifier for the shape. |
+| `type` | `circle`, `rectangle`, `capsule`, `polygon`, `instantiate`. |
+| `anchor_target` | ID of the parent shape (empty for root). |
+| `anchor_point` | `center`, `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`. |
+| `offset_x/y` | Absolute pixel offsets (0-1000 for root, +/- pixels for child). |
+| `bool_target` | ID of the shape to be modified by this one. |
+| `bool_target_op` | The operation to apply to the target (`difference`, `union`). |
 
 ## 🛠️ Installation
 
 ### Prerequisites
 - **Python 3.12+**
-- **uv** (Recommended package manager)
-- **Cairo:** Required for PNG export.
-  - *Windows:* Pre-bundled DLLs are automatically detected in the project folder.
-  - *Linux:* `sudo apt-get install libcairo2`
-  - *macOS:* `brew install cairo`
+- **uv** (Package manager)
+- **Cairo:** (Optional but recommended for PNG)
 
 ### Setup
-1. Clone the repository and navigate to the root.
-2. Install dependencies and set up the virtual environment:
-   ```powershell
-   uv venv
-   uv sync
-   ```
-3. Configure your environment variables:
-   ```powershell
-   copy .env.example .env
-   ```
-   Edit `.env` and add your `LLM_API_KEY` and `LLM_BASE_URL` (supports OpenAI-compatible APIs like Gemini 1.5 Pro/Flash).
-
-## 🎮 Usage
-
-Run the agent with a descriptive prompt:
-
 ```powershell
-uv run python main.py "A futuristic logo for a space exploration agency"
-```
-
-### Advanced Options
-- `--cycles N`: Set the maximum number of iterative cycles (default: 10).
-- `--output dir`: Specify a custom directory for session data and cycles.
-
-## 📂 Project Structure
-
-```text
-svg_agent/
-├── src/
-│   ├── models/         # Pydantic schemas for scripts and ledger
-│   ├── engine/         # Geometry resolver, primitives, and renderer
-│   ├── planner/        # LLM compiler and prompt engineering
-│   ├── auditor/        # Structural validation logic
-│   ├── director/       # VLM client and critique parser
-│   └── pipeline.py     # Main execution loop orchestration
-├── main.py             # CLI Entry point
-└── output/             # Session history, SVG, and PNG outputs
+uv sync
+copy .env.example .env
+# Add your API keys to .env
 ```
 
 ## 📜 License
