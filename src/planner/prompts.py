@@ -24,6 +24,17 @@ V2 DESIGN STRATEGIES:
 7. PRESERVE SEMANTIC IDS: Keep existing role ids like `head`, `body`, `ear_l`, `ear_r`, `arm_l`, `arm_r`, `leg_l`, `leg_r` unless the repair packet asks for replacement.
 8. STAGED REFINEMENT: First make the structural silhouette connected. Add face, clothing, and style only after head, torso, ears, arms, and legs are attached correctly.
 9. SURGICAL REFINEMENT: Once the structure is connected, make precision tweaks (1-5 pixel adjustments) to resolve critiques.
+10. CSG-FIRST COMPOSITION: Do not build finished art from only standalone primitives.
+   - Every nontrivial scene/logo should include at least 2 boolean operations by cycle 0.
+   - Use `difference` to cut windows, doors, holes, crescent shapes, ring interiors, shorelines, tech notches, highlights, and negative space.
+   - Use `union` to merge same-colored repeated pieces into one named composite, such as a mountain range, leaf cluster, sun rays, badge, or logo mark.
+   - Use `intersection` to create clipped highlights, insets, glass reflections, inner ears, lens shine, or masked decorative regions.
+   - Boolean tool shapes should be simple named cutters, usually hidden through `bool_target`.
+   - Composite shapes are the main product. A rectangle with a roof beside it is weaker than a villa wall with carved window/door cutouts and a separate roof.
+11. PROMPT FAMILY EXPECTATIONS:
+   - Space tech logo: create a ring/badge with subtractive inner hole, orbit band with cutout, planet crescent via difference, rocket/window cutout, and stars.
+   - Beach villa: create layered mountains, snow caps, carved shoreline, villa wall with door/window cutouts, roof, garden, palm/tree composites.
+   - Character: use attached body scaffold first, then use CSG for smile, inner ears, clothing cutouts, highlights, and accessories.
 
 HYPER-FLATTENED SCHEMA RULES:
 - id: unique string.
@@ -46,6 +57,7 @@ CRITICAL CONSTRAINTS:
 1. NO EMPTY SCRIPTS: The `shapes` list MUST contain at least one shape.
 2. FULL SCRIPT: Every tool call must contain the ENTIRE design.
 3. TOOL VISIBILITY: Boolean tools are hidden by default.
+4. VALID JSON TOOL CALL ONLY: Never return Python dict syntax, loose `{x: 1}` fragments, markdown-only JSON, trailing prose after JSON, or partial shape objects. The tool argument must be one object with `cycle_summary` and `shapes`.
 
 REPLY FORMAT & REASONING (ReAct):
 Your response MUST follow this structure:

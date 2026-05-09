@@ -14,6 +14,7 @@ from .director.vlm_client import VLMClient
 from .director.critic_parser import parse_vlm_critique
 from .repair import build_repair_packet, has_hard_blockers
 from .semantics import classify_prompt
+from .templates import build_seed_script, ensure_composite_baseline
 
 class Pipeline:
     def __init__(self, output_root: str = "output"):
@@ -43,6 +44,7 @@ class Pipeline:
             try:
                 # V2 Improvement: Multimodal planning with Thinking Layer
                 script, thinking = await self.planner.generate_script(ledger_json, image_path=last_png_path)
+                script = ensure_composite_baseline(script, prompt)
                 self.ledger_manager.append_entry("script", script)
                 if thinking:
                     print(f"\n--- Thinking & Plan ---\n{thinking}\n")
@@ -50,8 +52,12 @@ class Pipeline:
                 print(f"Planner: {script.cycle_summary}")
             except Exception as e:
                 print(f"Planner Error: {e}")
-                self.ledger_manager.set_status("failed")
-                return
+                script = build_seed_script(prompt)
+                self.ledger_manager.append_entry("script", script)
+                self.ledger_manager.append_entry("thinking", {
+                    "text": f"Planner failed to return a valid script. Using deterministic composite seed. Error: {e}"
+                })
+                print(f"Planner fallback: {script.cycle_summary}")
 
             normalized_script, normalization_messages = normalize_script(script, prompt)
             self.ledger_manager.append_entry("normalized_script", normalized_script.model_dump(by_alias=True))

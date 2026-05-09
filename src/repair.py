@@ -13,6 +13,7 @@ PRIORITY = {
     "Orientation": 6,
     "Connectivity": 7,
     "Redundant-Occlusion": 8,
+    "Composite": 20,
 }
 
 
@@ -46,6 +47,14 @@ def build_repair_packet(
             "id": critique.id or "global",
             "type": "Visual",
             "message": critique.message,
+        })
+
+    if not any(item["type"] in {"Composite", "Schema"} for item in items):
+        items.append({
+            "source": "system",
+            "id": "global",
+            "type": "Composite",
+            "message": "Use CSG composites in the next script: add difference/union/intersection operations for holes, cutouts, rings, clipped highlights, or merged same-color parts.",
         })
 
     items.sort(key=lambda item: PRIORITY.get(item["type"], 50))

@@ -1,0 +1,42 @@
+<svg width="1000" height="1000" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">
+    <path id="sky" d="M 0 0 L 1000 0 L 1000 400 L 0 400 Z" fill="#BFEAFF" stroke="none" />
+    <circle id="sun" cx="800" cy="150" r="60" fill="#FFD700" stroke="none" />
+    <path id="cloud_1" d="M 150 120 Q 170 90 200 100 Q 230 80 260 110 Q 300 120 270 150 Q 250 170 200 160 Q 140 170 150 120 Z" fill="#FFFFFF" fill-opacity="0.8" />
+    <path id="cloud_2" d="M 650 220 Q 670 190 700 200 Q 730 180 760 210 Q 800 220 770 250 Q 750 270 700 260 Q 640 270 650 220 Z" fill="#FFFFFF" fill-opacity="0.8" />
+    <path id="mountain_back" d="M 0 400 L 250 180 L 500 400 Z" fill="#8CBAD6" stroke="none" />
+    <path id="mountain_mid" d="M 300 400 L 600 150 L 900 400 Z" fill="#6D9FBE" stroke="none" />
+    <path id="snow_back" d="M 175 246 L 250 180 L 325 246 L 290 230 L 250 260 L 210 230 Z" fill="#FFFFFF" stroke="none" />
+    <path id="snow_mid" d="M 450 275 L 600 150 L 750 275 L 700 250 L 600 290 L 500 250 Z" fill="#FFFFFF" stroke="none" />
+    <path id="land_base" d="M 0 400 L 1000 400 L 1000 750 C 700 680, 300 780, 0 720 Z" fill="#85C75A" stroke="none" />
+    <path id="tree_trunk_1" d="M 180 620 L 210 620 L 200 450 L 190 450 Z" fill="#7A4D2B" stroke="none" />
+    <circle cx="195" cy="430" r="55" fill="#2E9F55" />
+    <circle cx="150" cy="480" r="50" fill="#268A48" />
+    <circle cx="240" cy="480" r="50" fill="#268A48" />
+    <circle cx="195" cy="510" r="55" fill="#2E9F55" />
+    <path id="tree_trunk_2" d="M 820 650 L 850 650 L 840 480 L 830 480 Z" fill="#7A4D2B" stroke="none" />
+    <circle cx="835" cy="460" r="50" fill="#2E9F55" />
+    <circle cx="795" cy="510" r="45" fill="#268A48" />
+    <circle cx="875" cy="510" r="45" fill="#268A48" />
+    <circle cx="835" cy="530" r="50" fill="#2E9F55" />
+    <path id="pathway" d="M 540 620 L 590 620 Q 610 680 580 735 Q 550 780 500 790 Q 510 740 540 700 Q 560 660 540 620 Z" fill="#D6C4A3" stroke="none" />
+    <path id="chimney" d="M 640 435 L 640 390 L 670 390 L 670 455 Z" fill="#994025" stroke="none" />
+    <path id="villa_wall" d="M 450 480 L 700 480 L 700 620 L 450 620 Z" fill="#FFF3D7" stroke="#7A4D2B" stroke-width="3" />
+    <path id="villa_door" d="M 540 620 L 540 540 L 590 540 L 590 620 Z" fill="#D28F5A" stroke="#7A4D2B" stroke-width="2" />
+    <circle cx="580" cy="580" r="4" fill="#7A4D2B" />
+    <path id="window_1" d="M 470 550 L 470 500 L 520 500 L 520 550 Z" fill="#A4DEFF" stroke="#7A4D2B" stroke-width="2" />
+    <line x1="495" y1="500" x2="495" y2="550" stroke="#7A4D2B" stroke-width="2" />
+    <line x1="470" y1="525" x2="520" y2="525" stroke="#7A4D2B" stroke-width="2" />
+    <path id="window_2" d="M 620 550 L 620 500 L 670 500 L 670 550 Z" fill="#A4DEFF" stroke="#7A4D2B" stroke-width="2" />
+    <line x1="645" y1="500" x2="645" y2="550" stroke="#7A4D2B" stroke-width="2" />
+    <line x1="620" y1="525" x2="670" y2="525" stroke="#7A4D2B" stroke-width="2" />    
+    <path id="villa_roof" d="M 420 480 L 575 380 L 730 480 Z" fill="#C95837" stroke="none" />
+    <path id="garden_bush_1" d="M 350 640 Q 380 580 430 640 Q 480 580 510 640 Z" fill="#268A48" />
+    <path id="garden_bush_2" d="M 460 660 Q 500 600 560 660 Q 610 600 650 660 Z" fill="#2E9F55" />
+    <path id="garden_bush_3" d="M 600 645 Q 640 590 690 645 Q 730 590 760 645 Z" fill="#268A48" />
+    <path id="river" d="M 0 720 C 300 780, 700 680, 1000 750 L 1000 1000 L 0 1000 Z" fill="#4B8C9F" stroke="none" />
+    <path d="M 100 800 Q 150 780 200 800" fill="none" stroke="#68B4C9" stroke-width="4" stroke-linecap="round" />
+    <path d="M 350 850 Q 400 830 450 850" fill="none" stroke="#68B4C9" stroke-width="4" stroke-linecap="round" />
+    <path d="M 700 820 Q 750 800 800 820" fill="none" stroke="#68B4C9" stroke-width="4" stroke-linecap="round" />
+    <path d="M 550 920 Q 600 900 650 920" fill="none" stroke="#68B4C9" stroke-width="4" stroke-linecap="round" />
+    <path d="M 200 950 Q 250 930 300 950" fill="none" stroke="#68B4C9" stroke-width="4" stroke-linecap="round" />
+</svg>
