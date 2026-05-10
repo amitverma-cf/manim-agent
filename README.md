@@ -1,138 +1,86 @@
-# Parametric CSG Vector Agent
+# Vector Agent: A REPL Autonomous Design Engine
 
-An autonomous vector-art agent that turns natural language prompts into SVG/PNG artwork through a ledger-driven feedback loop. The project treats vector images as executable geometry: an LLM proposes a CSG script, the engine resolves and renders it, deterministic checks inspect the structure, and a VLM critiques the visual result.
+Vector Agent is an AI-powered design engine that generates high-fidelity vector graphics (SVGs) through a self-correcting, autonomous feedback loop. It combines a Skia-based geometry engine with a "Thinker-Coder" architecture to transform text prompts into sophisticated, layered vector art.
 
-The current implementation focuses heavily on relative positioning. It adds a middle layer between the LLM and the geometry engine so the model is not left guessing how anchors, offsets, primitive dimensions, and body-part relationships actually resolve.
+## 🚀 The Core Philosophy
 
-## Key Features
+### 1. Pure Bezier Architecture
+The agent does not use primitive shapes (circles, rectangles). Every element is a **Bezier Path** (`d` attribute). This forces the LLM to understand and manipulate geometry at the path level, enabling far more complex and organic designs than traditional primitive-based agents.
 
-- **Ledger-driven Visual REPL:** Every cycle records the prompt, script, normalized script, resolved geometry, violations, repair packet, and rendered outputs.
-- **Prompt Classification:** Prompts are classified into layout families such as full-body character, architecture, vehicle, landscape, or general icon.
-- **Script Normalization:** Planner output is cleaned before execution. Primitive dimensions are made honest, role-aware defaults replace dangerous generic defaults, and broken full-body character attachments are snapped back to valid contact anchors.
-- **Composite CSG Seeding:** If a prompt needs real constructed geometry, the system can seed or replace weak primitive-only scripts with composite scenes/logos that use Boolean difference, union, and intersection patterns.
-- **Robust Planner Recovery:** Malformed model responses are parsed with relaxed JSON/Python-dict recovery, single-shape/list coercion, and deterministic fallback scripts when the model fails to return a valid plan.
-- **Dual-Anchor Resolver:** Child shapes align one of their anchors to one of the parent anchors, then apply a local offset. Root offsets are absolute; child offsets are local nudges.
-- **Resolved-State Reporting:** Each cycle records shape bounds, centers, roles, parent ids, anchor positions, component ids, and parent-child relationship distances.
-- **Relationship Auditor:** Beyond zero-area and bounds checks, the auditor validates attachment gaps, containment, orientation, required roles, and connected components.
-- **Repair Packets:** Normalizer messages, deterministic violations, and VLM critiques are merged into an ordered repair list for the next planner call.
-- **Semantic SVG Output:** Rendered SVG paths include `id` and `data-shape-id` attributes so layers remain inspectable.
-- **Debug Overlays:** Each cycle can emit a debug SVG/PNG with bounding boxes, anchor dots, labels, and parent-child lines.
-- **VLM Art Direction:** The VLM still provides visual critique, but deterministic geometry facts now take priority.
+### 2. Tight Visual Feedback (VLM)
+The system doesn't just "guess" geometry. Every cycle, a **Vision-Language Model (VLM)** acts as an Art Director, analyzing the latest render to identify aesthetic flaws, spatial misalignments, or missing details. This feedback is fed back into the Strategist for the next iteration.
 
-## Runtime Loop
+### 3. Absolute & Anchor-Based Positioning
+- **Canvas**: Exactly 1000x1000 coordinate space.
+- **Anchors**: Shapes can be anchored to 9 key points (center, n, s, e, w, ne, nw, se, sw) of their parents, creating complex nested hierarchies.
+- **Path Centering**: The engine automatically centers all Bezier paths to (0,0) before applying rotations, scales, and translations, making anchor math predictable and robust.
 
-1. Initialize a ledger for the prompt.
-2. Classify the prompt into a layout family and stage.
-3. Ask the Planner for a full CSG script.
-4. Recover malformed JSON if possible, or fall back to a deterministic composite seed.
-5. Replace weak primitive-only scene/logo scripts with a composite CSG baseline.
-6. Normalize the script, repair safe mechanical relationship errors, and record any schema or role warnings.
-7. Resolve geometry through the graph-based dual-anchor engine.
-8. Render clean SVG/PNG and debug SVG/PNG.
-9. Build a resolved-state report from the engine output.
-10. Run deterministic structural and relationship audits.
-11. Skip VLM critique if hard blockers exist.
-12. Otherwise, ask the VLM for visual critique.
-13. Build a repair packet and append it to the ledger.
-14. Repeat until approved or the cycle limit is reached.
+---
 
-## CSG Script Schema
+## 🏗️ System Architecture
 
-The LLM-facing schema is intentionally flattened for model compatibility.
+The agent operates in a continuous **Autonomous Design Loop**:
 
-| Field | Description |
-| :--- | :--- |
-| `id` | Stable semantic identifier, such as `head`, `body`, `ear_l`, or `roof`. |
-| `type` | `circle`, `rectangle`, `capsule`, `polygon`, or `instantiate`. |
-| `radius` | Circle size. Ignored by capsules and rectangles. |
-| `width`, `height` | Rectangle and capsule dimensions. Capsule orientation comes from these values. |
-| `points` | Polygon points. |
-| `anchor_target` | Parent shape id. Empty means the shape is a root. |
-| `anchor_point` | Anchor on the parent: `center`, `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`. |
-| `child_anchor` | Anchor on this shape. |
-| `offset_x`, `offset_y` | Absolute coordinates for roots; local displacement for children. |
-| `rotation`, `scale` | Local transform inherited through parent hierarchy. |
-| `bool_target`, `bool_target_op` | Shortcut for applying this shape as a Boolean tool to another shape. |
-| `bool_op_1`, `bool_with_1` | Boolean operation applied to the current shape. |
+1.  **Strategist (Thinker)**: Analyzes the prompt and previous visual critiques. It generates a high-level `StrategicPlan`, deciding whether to continue or finish the work.
+2.  **Technical Coder**: Receives the plan and the current design script. It updates the cumulative `CSGScript`, adding or modifying shapes to match the strategist's intent.
+3.  **Geometry Engine (Skia)**:
+    - Resolves the anchor hierarchy (topological sort).
+    - Applies transforms (Rotation, Scale, Translation).
+    - Executes **PathOps** (Boolean Union, Difference, Intersection).
+4.  **Renderer (Skia)**: Generates high-fidelity SVG and PNG assets.
+5.  **Art Director (VLM)**: Critiques the output and provides coordinates for improvement, restarting the loop.
 
-## Relative Positioning Rules
+---
 
-Root shapes use canvas coordinates in a 1000x1000 viewBox. Child shapes should not use canvas coordinates. A child shape aligns its `child_anchor` to the parent `anchor_point`, then moves by `offset_x` and `offset_y`.
+## 📂 Codebase Overview
 
-For attached body parts, offsets should usually be small. A head attached to a torso should use `body.n` to `head.s` with a small offset. Bunny ears should be narrow vertical capsules anchored to the top of the head. Eyes, nose, and mouth should be contained inside the head. Arms and legs should physically touch the torso or pelvis.
+The codebase is designed for maximum efficiency with a flat `src/` structure where each file has a specific, isolated responsibility.
 
-For full-body character prompts, the normalizer actively repairs common mechanical mistakes before rendering. It keeps the torso in a usable body-frame area, snaps the head to the torso, snaps ears to the head, snaps arms and legs to the torso, coerces ears and limbs into role-appropriate capsules, and inserts simple missing face/tail details for bunny-character prompts.
+### Core Modules
+| File | Role | Key Technology |
+| :--- | :--- | :--- |
+| **`cli.py`** | Entry point | `asyncio`, `argparse` |
+| **`src/agent.py`** | Orchestrator | `Pipeline`, `LedgerManager` |
+| **`src/planner.py`** | AI Logic | `instructor`, `OpenAI API` |
+| **`src/models.py`** | Data Schema | `Pydantic v2` |
+| **`src/engine.py`** | Geometry Math | `skia-python`, `numpy` |
+| **`src/renderer.py`** | Asset Export | `skia.Surface` |
+| **`src/utils.py`** | Utilities | `VLM`, 2D Math helpers |
 
-## Composite CSG Rules
+### Technical Highlights
+- **`instructor` Integration**: All LLM calls use the `instructor` library to guarantee 100% Pydantic compliance and structured design thinking.
+- **Custom Path Parser**: A robust manual parser in `src/engine.py` ensures the agent can handle complex SVG `d` strings regardless of specific Skia binding versions.
+- **Atomic Persistence**: Session logs are written using a `.tmp` swap strategy to prevent file-locking issues on Windows.
 
-The agent should not rely on flat standalone rectangles and circles for complex prompts. The core benefit of the system is composite geometry:
+---
 
-- Use `difference` for logo rings, crescent planets, windows, doors, shoreline cuts, tech notches, holes, and negative-space marks.
-- Use `union` for same-colored clusters such as mountains, leaves, rays, badges, and modular icon marks.
-- Use `intersection` for clipped highlights, inner regions, shine, masks, and insets.
-- Use simple cutter shapes with `bool_target` and `bool_target_op` when a shape exists only to carve another shape.
-
-If the model submits a weak primitive-only script for a scene or logo, the runtime can replace it with a deterministic composite seed. Space-tech logos get rings, orbit bands, crescent planets, rocket cutouts, and stars. Beach-villa prompts get layered mountains, a carved shoreline, villa wall cutouts, roof, garden, and palm elements.
-
-## Important Modules
-
-| Module | Purpose |
-| :--- | :--- |
-| `src/pipeline.py` | Orchestrates planning, normalization, resolving, rendering, auditing, VLM critique, and repair packets. |
-| `src/planner/compiler.py` | Calls the LLM and parses CSG tool output. |
-| `src/planner/normalizer.py` | Applies role-aware primitive contracts and reports suspicious schema or positioning choices. |
-| `src/semantics.py` | Classifies prompts and infers shape roles from ids and prompt context. |
-| `src/templates.py` | Provides deterministic composite seed scripts and upgrades weak primitive-only baselines. |
-| `src/engine/resolver.py` | Resolves anchors, transforms, instantiation, and Boolean operations. |
-| `src/engine/reporting.py` | Builds resolved geometry and relationship reports. |
-| `src/engine/renderer.py` | Emits semantic SVG/PNG and debug overlay artifacts. |
-| `src/auditor/structural.py` | Runs geometric, relationship, orientation, containment, role, and connectivity checks. |
-| `src/repair.py` | Merges deterministic and visual feedback into ordered repair priorities. |
-| `src/ledger.py` | Persists the transaction history and cycle outputs. |
-
-## Installation
+## 🛠️ Getting Started
 
 ### Prerequisites
-
 - Python 3.12+
-- uv recommended
-- Cairo for SVG to PNG rendering
+- `uv` package manager (recommended)
+- OpenAI-compatible API key (with VLM support)
 
-### Setup
+### Installation
+```bash
+# Clone the repository
+git clone https://github.com/your-repo/vector-agent.git
+cd vector-agent
 
-```powershell
+# Install dependencies
 uv sync
-copy .env.example .env
 ```
 
-Set `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` in `.env`.
+### Usage
+```bash
+# Generate a graphic with autonomous stopping
+uv run python cli.py "A professional logo for a high-end coffee shop"
 
-### Run
-
-```powershell
-uv run python main.py "a full body bunny girl"
+# Run with a specific cycle limit
+uv run python cli.py "A minimalist sunset" --cycles 5
 ```
 
-Optional cycle count:
-
-```powershell
-uv run python main.py "a modern house with gardens" --cycles 12
-```
-
-## Testing
-
-The regression tests target resolver and relationship failures that caused detached vector art:
-
-```powershell
-python -m unittest discover -s tests
-```
-
-In this workspace, the local venv may need to be repaired if its Python launcher points to a missing uv-managed interpreter.
-
-## Output
-
-Each run creates a timestamped folder under `output/`. Cycle artifacts include clean SVG/PNG, debug SVG/PNG, and a `ledger.json` containing scripts, resolved state, violations, critiques, and repair priorities.
-
-## License
-
-MIT
+## 📁 Output Structure
+Results are stored in timestamped folders within `output/`:
+- `cycles/`: PNG/SVG snapshots of every iteration.
+- `session_log.json`: The complete audit trail of design thoughts, scripts, and visual feedback.
