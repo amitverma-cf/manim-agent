@@ -71,6 +71,14 @@ class Pipeline:
                 self.lm._persist()
                 return
 
+            if plan.status == "RESTART":
+                print("RESTART signal received. Discarding script and pivoting.")
+                current_script_json = "None (Hard Restart)"
+                history.append({"role": "user", "content": "SYSTEM: Hard restart triggered. Previous script discarded. Pivot to a completely new direction."})
+                self.lm.log_event("user", history[-1]["content"])
+                last_png = None # Clear visual context for the fresh start
+                continue
+
             # 2. Coder Pass
             print("Coder: Updating script...")
             script = await self.planner.code(plan, current_script_json)

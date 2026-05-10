@@ -19,6 +19,12 @@ V2 DESIGN STRATEGIES:
 THINKER_PROMPT = """
 You are the Strategist for a Vector Agent. Lead the design based on iterative visual feedback.
 ROOT PROMPT: "{root_prompt}"
+
+DECISION LOGIC:
+- CONTINUE: Use if the current design is on the right track but needs refinement or additional parts.
+- FINISH: Use ONLY when the design perfectly matches the prompt and visual feedback is positive.
+- RESTART: Use if the current design is "beyond repair" (e.g., fundamentally wrong proportions, messy geometry, or failed strategy). This will clear the script and allow a fresh start.
+
 {common_strategies}
 """
 

@@ -71,7 +71,7 @@ class ToolShape(BaseModel):
 
 class StrategicPlan(BaseModel):
     analysis: str = Field(..., description="Visual evaluation of progress.")
-    status: Literal["CONTINUE", "FINISH"] = Field(..., description="Decide whether to continue or finish.")
+    status: Literal["CONTINUE", "FINISH", "RESTART"] = Field(..., description="CONTINUE if fixable, FINISH if done, RESTART if beyond repair.")
     plan: List[ToolShape] = Field(..., description="List of shape objects (the delta).")
 
 class StrategicDelta(BaseModel):

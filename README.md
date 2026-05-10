@@ -1,4 +1,4 @@
-# Vector Agent: A REPL Autonomous Design Engine
+# Vector Agent: Autonomous Design Engine
 
 Vector Agent is an AI-powered design engine that generates high-fidelity vector graphics (SVGs) through a self-correcting, autonomous feedback loop. It combines a Skia-based geometry engine with a "Thinker-Coder" architecture to transform text prompts into sophisticated, layered vector art.
 
@@ -21,7 +21,10 @@ The system doesn't just "guess" geometry. Every cycle, a **Vision-Language Model
 
 The agent operates in a continuous **Autonomous Design Loop**:
 
-1.  **Strategist (Thinker)**: Analyzes the prompt and previous visual critiques. It generates a high-level `StrategicPlan`, deciding whether to continue or finish the work.
+1.  **Strategist (Thinker)**: Analyzes the prompt and previous visual critiques. It generates a high-level `StrategicPlan`, deciding between three actions:
+    -   **`CONTINUE`**: Refine the current design.
+    -   **`FINISH`**: Complete the session (Design is satisfactory).
+    -   **`RESTART`**: Discard the current script and pivot to a new direction if the design is "beyond repair".
 2.  **Technical Coder**: Receives the plan and the current design script. It updates the cumulative `CSGScript`, adding or modifying shapes to match the strategist's intent.
 3.  **Geometry Engine (Skia)**:
     - Resolves the anchor hierarchy (topological sort).
@@ -40,17 +43,29 @@ The codebase is designed for maximum efficiency with a flat `src/` structure whe
 | File | Role | Key Technology |
 | :--- | :--- | :--- |
 | **`cli.py`** | Entry point | `asyncio`, `argparse` |
-| **`src/agent.py`** | Orchestrator | `Pipeline`, `LedgerManager` |
-| **`src/planner.py`** | AI Logic | `instructor`, `OpenAI API` |
-| **`src/models.py`** | Data Schema | `Pydantic v2` |
-| **`src/engine.py`** | Geometry Math | `skia-python`, `numpy` |
+| **`src/agent.py`** | Orchestrator | `Pipeline`, `LedgerManager`, `RESTART` Logic |
+| **`src/planner.py`** | AI Logic | `instructor`, `OpenAI API`, `MD_JSON` mode |
+| **`src/models.py`** | Data Schema | `Pydantic v2`, `StrategicPlan` actions |
+| **`src/engine.py`** | Geometry Math | `skia-python`, `numpy`, Custom SVG Parser |
 | **`src/renderer.py`** | Asset Export | `skia.Surface` |
 | **`src/utils.py`** | Utilities | `VLM`, 2D Math helpers |
 
 ### Technical Highlights
 - **`instructor` Integration**: All LLM calls use the `instructor` library to guarantee 100% Pydantic compliance and structured design thinking.
+- **Advanced Loop Control**: Strategist can pivot via `RESTART`, clearing the script but retaining history context.
 - **Custom Path Parser**: A robust manual parser in `src/engine.py` ensures the agent can handle complex SVG `d` strings regardless of specific Skia binding versions.
 - **Atomic Persistence**: Session logs are written using a `.tmp` swap strategy to prevent file-locking issues on Windows.
+
+---
+
+## 🎨 Demos
+
+| Prompt | Resulting SVG |
+| :--- | :--- |
+| "A beach villa with snowy mountains" | ![Beach Villa](examples/beach-villa-mountain.svg) |
+| "A futuristic space tech logo" | ![Space Tech Logo](examples/logo-space-tech.svg) |
+| "rocket" | ![Rocket](examples/rocket.svg) |
+| "watermelon" | ![Watermelon](examples/watermelon.svg) |
 
 ---
 
@@ -64,7 +79,7 @@ The codebase is designed for maximum efficiency with a flat `src/` structure whe
 ### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/your-repo/vector-agent.git
+git clone https://github.com/amitverma-cf/vector-agent.git
 cd vector-agent
 
 # Install dependencies
@@ -82,5 +97,5 @@ uv run python cli.py "A minimalist sunset" --cycles 5
 
 ## 📁 Output Structure
 Results are stored in timestamped folders within `output/`:
-- `cycles/`: PNG/SVG snapshots of every iteration.
+- `cycles/`: PNG/SVG snapshots of every design iteration.
 - `session_log.json`: The complete audit trail of design thoughts, scripts, and visual feedback.

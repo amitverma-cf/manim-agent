@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000">
+	<path fill="white" d="M0 0L1000 0L1000 1000L0 1000L0 0Z"/>
+	<path fill="#3498DB" d="M500 775Q475 745 500 725Q525 745 500 775Z"/>
+	<path fill="none" stroke="#3498DB" stroke-width="10" stroke-miterlimit="4" d=""/>
+	<path fill="#E67E22" d="M480 715L470 765L485 785L500 765L515 785L530 765L520 715L480 715Z"/>
+	<path fill="#2C3E50" d="M500 250Q450 300 450 400L450 750L550 750L550 400Q550 300 500 250Z"/>
+</svg>
