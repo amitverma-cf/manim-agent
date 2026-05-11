@@ -7,7 +7,7 @@ def render_scene(resolved_shapes: Dict[str, ResolvedShape], output_svg_path: str
     # 1. Raster Rendering (PNG)
     surface = skia.Surface(1000, 1000)
     with surface as canvas:
-        canvas.clear(skia.ColorWHITE) # Default background is handled by 'bg' shape usually, but safety first
+        canvas.clear(skia.ColorWHITE)
         _draw_to_canvas(canvas, resolved_shapes)
     
     image = surface.makeImageSnapshot()
@@ -17,7 +17,69 @@ def render_scene(resolved_shapes: Dict[str, ResolvedShape], output_svg_path: str
     stream = skia.FILEWStream(output_svg_path)
     canvas = skia.SVGCanvas.Make(skia.Rect.MakeWH(1000, 1000), stream)
     _draw_to_canvas(canvas, resolved_shapes)
-    del canvas # Flush SVG commands
+    del canvas 
+
+def render_debug_scene(resolved_shapes: Dict[str, ResolvedShape], output_png_path: str):
+    """Renders a version with a 10x10 grid and shape labels for the VLM."""
+    surface = skia.Surface(1000, 1000)
+    with surface as canvas:
+        canvas.clear(skia.ColorWHITE)
+        _draw_to_canvas(canvas, resolved_shapes)
+        _draw_vlm_overlay(canvas, resolved_shapes)
+    
+    image = surface.makeImageSnapshot()
+    image.save(output_png_path, skia.kPNG)
+
+def _draw_vlm_overlay(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedShape]):
+    cell_size = 1000 / 10.0
+    
+    # 1. Draw 10x10 Grid & Blue Labels (Numerical Only)
+    grid_paint = skia.Paint(Color=skia.Color(128, 128, 128, 40), Style=skia.Paint.kStroke_Style, StrokeWidth=1)
+    grid_text_paint = skia.Paint(Color=skia.ColorBLUE, AntiAlias=True)
+    grid_text_paint.setAlpha(100) # Semi-transparent blue for grid labels
+    grid_font = skia.Font(skia.Typeface('Arial'), 12)
+    
+    for i in range(11):
+        pos = i * cell_size
+        canvas.drawLine(pos, 0, pos, 1000, grid_paint) # Vertical
+        canvas.drawLine(0, pos, 1000, pos, grid_paint) # Horizontal
+
+    for row in range(10):
+        for col in range(10):
+            # Label with ONLY absolute pixel coordinates
+            px = int(col * cell_size)
+            py = int(row * cell_size)
+            label = f"{px}x{py}"
+            canvas.drawString(label, col * cell_size + 2, row * cell_size + 14, grid_font, grid_text_paint)
+
+    # 2. Draw Bounding Boxes with Inline Black Metadata
+    box_paint = skia.Paint(Color=skia.ColorRED, Style=skia.Paint.kStroke_Style, StrokeWidth=2)
+    shape_text_paint = skia.Paint(Color=skia.ColorBLACK, AntiAlias=True)
+    shape_font = skia.Font(skia.Typeface('Arial'), 14)
+    
+    bg_paint = skia.Paint(Color=skia.ColorWHITE)
+    bg_paint.setAlpha(180)
+
+    for sid, res in resolved_shapes.items():
+        if not res.world_geometry: continue
+        
+        bounds = res.world_geometry.getBounds()
+        canvas.drawRect(bounds, box_paint)
+        
+        cx, cy = bounds.centerX(), bounds.centerY()
+        w, h = bounds.width(), bounds.height()
+        
+        # Label: ID(cx:Xxcy:YxWxH)
+        label_str = f"{sid}(cx:{cx:.0f}xcy:{cy:.0f}x{w:.0f}x{h:.0f})"
+        
+        # Draw background for text label legibility
+        text_width = shape_font.measureText(label_str)
+        # Offset metadata slightly downward to avoid grid labels
+        label_y = bounds.fTop + 18 if bounds.fTop < 20 else bounds.fTop - 5
+        text_rect = skia.Rect.MakeXYWH(bounds.fLeft, label_y - 14, text_width + 4, 18)
+        canvas.drawRect(text_rect, bg_paint)
+        
+        canvas.drawString(label_str, bounds.fLeft + 2, label_y - 4, shape_font, shape_text_paint)
 
 def _draw_to_canvas(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedShape]):
     for sid, res in resolved_shapes.items():

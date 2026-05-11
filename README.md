@@ -1,19 +1,18 @@
 # Vector Agent: Autonomous Design Engine
 
-Vector Agent is an AI-powered design engine that generates high-fidelity vector graphics (SVGs) through a self-correcting, autonomous feedback loop. It combines a Skia-based geometry engine with a "Thinker-Coder" architecture to transform text prompts into sophisticated, layered vector art.
+Vector Agent is an AI-powered design engine that generates high-fidelity vector graphics (SVGs) through a self-correcting, autonomous feedback loop. It combines a Skia-based geometry engine with a "Thinker-Coder" architecture to transform text prompts into sophisticated, layered vector art using strict numerical spatial reasoning.
 
 ## 🚀 The Core Philosophy
 
 ### 1. Pure Bezier Architecture
-The agent does not use primitive shapes (circles, rectangles). Every element is a **Bezier Path** (`d` attribute). This forces the LLM to understand and manipulate geometry at the path level, enabling far more complex and organic designs than traditional primitive-based agents.
+The agent does not use primitive shapes (circles, rectangles). Every element is a **Bezier Path** (`d` attribute). This forces the LLM to understand and manipulate geometry at the path level. The system only supports standard commands (`M`, `L`, `H`, `V`, `Q`, `C`, `Z`); Arcs (`A`) are forbidden to ensure engine-agnostic rendering. Complex shapes like circles are constructed using 4-segment Cubic Bezier approximations.
 
-### 2. Tight Visual Feedback (VLM)
-The system doesn't just "guess" geometry. Every cycle, a **Vision-Language Model (VLM)** acts as an Art Director, analyzing the latest render to identify aesthetic flaws, spatial misalignments, or missing details. This feedback is fed back into the Strategist for the next iteration.
+### 2. Strict Numerical Synchronization
+The system operates on a shared mathematical language. Every cycle, a **Vision-Language Model (VLM)** acts as an Art Director, analyzing a debug render overlaid with absolute pixel coordinates. It provides corrections in exact `XxY` format, which the **Strategist** and **Coder** use to calculate precise geometric deltas.
 
 ### 3. Absolute & Anchor-Based Positioning
-- **Canvas**: Exactly 1000x1000 coordinate space.
-- **Anchors**: Shapes can be anchored to 9 key points (center, n, s, e, w, ne, nw, se, sw) of their parents, creating complex nested hierarchies.
-- **Path Centering**: The engine automatically centers all Bezier paths to (0,0) before applying rotations, scales, and translations, making anchor math predictable and robust.
+- **Absolute Mode (Roots)**: If no parent is specified, the coordinates in the SVG `d` string are treated as absolute world coordinates on the 1000x1000 canvas.
+- **Relative Mode (Children)**: Shapes can be anchored to 9 key points of their parents. The engine automatically calculates the world-space translation required to align these anchors, allowing for complex, nested hierarchical designs.
 
 ---
 
@@ -21,40 +20,32 @@ The system doesn't just "guess" geometry. Every cycle, a **Vision-Language Model
 
 The agent operates in a continuous **Autonomous Design Loop**:
 
-1.  **Strategist (Thinker)**: Analyzes the prompt and previous visual critiques. It generates a high-level `StrategicPlan`, deciding between three actions:
-    -   **`CONTINUE`**: Refine the current design.
-    -   **`FINISH`**: Complete the session (Design is satisfactory).
-    -   **`RESTART`**: Discard the current script and pivot to a new direction if the design is "beyond repair".
-2.  **Technical Coder**: Receives the plan and the current design script. It updates the cumulative `CSGScript`, adding or modifying shapes to match the strategist's intent.
+1.  **Strategist (Thinker)**: Analyzes the prompt and a **Compressed History** (geometric metadata summaries). It generates a high-level `StrategicPlan`, deciding between `CONTINUE`, `FINISH`, or `RESTART` (a hard pivot for failing designs).
+2.  **Technical Coder**: Receives the plan and updates the cumulative `CSGScript`. It performs precise pixel math to translate the Strategist's numerical targets into SVG path data.
 3.  **Geometry Engine (Skia)**:
-    - Resolves the anchor hierarchy (topological sort).
-    - Applies transforms (Rotation, Scale, Translation).
-    - Executes **PathOps** (Boolean Union, Difference, Intersection).
-4.  **Renderer (Skia)**: Generates high-fidelity SVG and PNG assets.
-5.  **Art Director (VLM)**: Critiques the output and provides coordinates for improvement, restarting the loop.
+    - Parses paths using a robust internal regex-based parser.
+    - Resolves the anchor hierarchy via topological sorting.
+    - Applies rotation, scaling, and translation matrices in world-space.
+    - Executes **PathOps** (Union, Difference, Intersection).
+4.  **Renderer (Skia)**: Generates a production SVG/PNG and an annotated **Debug Render** for AI evaluation.
+5.  **Art Director (VLM)**: Receives the Debug Render and an **Exact Resolved Metadata** text block. It critiques the output numerically using the visible 10x10 grid.
 
 ---
 
 ## 📂 Codebase Overview
 
-The codebase is designed for maximum efficiency with a flat `src/` structure where each file has a specific, isolated responsibility.
+The codebase is a flat 7-module structure designed for maximum context efficiency and speed.
 
 ### Core Modules
 | File | Role | Key Technology |
 | :--- | :--- | :--- |
 | **`cli.py`** | Entry point | `asyncio`, `argparse` |
-| **`src/agent.py`** | Orchestrator | `Pipeline`, `LedgerManager`, `RESTART` Logic |
-| **`src/planner.py`** | AI Logic | `instructor`, `OpenAI API`, `MD_JSON` mode |
-| **`src/models.py`** | Data Schema | `Pydantic v2`, `StrategicPlan` actions |
-| **`src/engine.py`** | Geometry Math | `skia-python`, `numpy`, Custom SVG Parser |
-| **`src/renderer.py`** | Asset Export | `skia.Surface` |
-| **`src/utils.py`** | Utilities | `VLM`, 2D Math helpers |
-
-### Technical Highlights
-- **`instructor` Integration**: All LLM calls use the `instructor` library to guarantee 100% Pydantic compliance and structured design thinking.
-- **Advanced Loop Control**: Strategist can pivot via `RESTART`, clearing the script but retaining history context.
-- **Custom Path Parser**: A robust manual parser in `src/engine.py` ensures the agent can handle complex SVG `d` strings regardless of specific Skia binding versions.
-- **Atomic Persistence**: Session logs are written using a `.tmp` swap strategy to prevent file-locking issues on Windows.
+| **`src/agent.py`** | Orchestrator | `Pipeline`, `History Compression`, `RESTART` Logic |
+| **`src/planner.py`** | AI Logic | `instructor`, `Numerical Spatial Reasoning` |
+| **`src/models.py`** | Data Schema | `Pydantic v2`, `ResolvedMetadata` |
+| **`src/engine.py`** | Geometry Math | `skia-python`, `Absolute World-Space Resolver` |
+| **`src/renderer.py`** | Asset Export | `10x10 Pixel Grid Overlay` |
+| **`src/utils.py`** | Utilities | `VLM`, `LLM Transaction Logger (100 entries)` |
 
 ---
 
@@ -78,24 +69,16 @@ The codebase is designed for maximum efficiency with a flat `src/` structure whe
 
 ### Installation
 ```bash
-# Clone the repository
-git clone https://github.com/amitverma-cf/vector-agent.git
-cd vector-agent
-
-# Install dependencies
 uv sync
 ```
 
 ### Usage
 ```bash
-# Generate a graphic with autonomous stopping
-uv run python cli.py "A professional logo for a high-end coffee shop"
-
-# Run with a specific cycle limit
-uv run python cli.py "A minimalist sunset" --cycles 5
+# Generate a graphic (The agent decides when it's done)
+uv run python cli.py "A minimalist panda logo"
 ```
 
 ## 📁 Output Structure
 Results are stored in timestamped folders within `output/`:
-- `cycles/`: PNG/SVG snapshots of every design iteration.
-- `session_log.json`: The complete audit trail of design thoughts, scripts, and visual feedback.
+- `cycles/`: PNG/SVG snapshots and **Debug Renders** of every iteration.
+- `session_log.json`: The complete audit trail of design thoughts and visual feedback.

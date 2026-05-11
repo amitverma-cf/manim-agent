@@ -4,10 +4,10 @@ import base64
 import asyncio
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Literal
-from .models import SessionLedger, CSGScript, StrategicPlan
+from .models import SessionLedger, CSGScript, StrategicPlan, ResolvedMetadata
 from .planner import PlannerCompiler
-from .engine import resolve_scene
-from .renderer import render_scene
+from .engine import resolve_scene, ResolvedShape
+from .renderer import render_scene, render_debug_scene
 from .utils import VLMClient
 
 class LedgerManager:
@@ -51,7 +51,7 @@ class Pipeline:
         self.lm.initialize_session(prompt)
         print(f"Session: {self.lm.session_dir}")
         
-        history: List[Dict[str, Any]] = []
+        compressed_history: List[Dict[str, Any]] = []
         current_script_json = "None (Initial Attempt)"
         last_png = None
 
@@ -60,7 +60,7 @@ class Pipeline:
             
             # 1. Strategist Pass
             print("Strategist: Thinking...")
-            plan: StrategicPlan = await self.planner.think(prompt, history, image_path=last_png)
+            plan: StrategicPlan = await self.planner.think(prompt, compressed_history, image_path=last_png)
             
             print(f"Analysis: {plan.analysis}")
             print(f"Signal: {plan.status}")
@@ -74,9 +74,10 @@ class Pipeline:
             if plan.status == "RESTART":
                 print("RESTART signal received. Discarding script and pivoting.")
                 current_script_json = "None (Hard Restart)"
-                history.append({"role": "user", "content": "SYSTEM: Hard restart triggered. Previous script discarded. Pivot to a completely new direction."})
-                self.lm.log_event("user", history[-1]["content"])
-                last_png = None # Clear visual context for the fresh start
+                msg = "SYSTEM: Hard restart triggered. Previous script discarded. Pivot to a new direction."
+                compressed_history.append({"role": "user", "content": msg})
+                self.lm.log_event("user", msg)
+                last_png = None
                 continue
 
             # 2. Coder Pass
@@ -87,29 +88,51 @@ class Pipeline:
             # 3. Engine Pass
             try:
                 res, _ = resolve_scene(script.get_real_shapes())
+                
+                # Collect Numerical Metadata
+                metadata_list = []
+                for sid, r in res.items():
+                    if not r.world_geometry: continue
+                    b = r.world_geometry.getBounds()
+                    metadata_list.append(ResolvedMetadata(
+                        id=sid, cx=b.centerX(), cy=b.centerY(), 
+                        w=b.width(), h=b.height(), 
+                        fill=r.shape_def.style.fill, visible=r.is_visible
+                    ))
+                
+                state_summary = " | ".join([m.to_summary() for m in metadata_list if m.visible])
+                
                 svg_p = self.lm.session_dir / "cycles" / f"cycle_{i}.svg"
                 png_p = self.lm.session_dir / "cycles" / f"cycle_{i}.png"
+                debug_png_p = self.lm.session_dir / "cycles" / f"cycle_{i}_debug.png"
+                
                 render_scene(res, str(svg_p), str(png_p))
+                render_debug_scene(res, str(debug_png_p))
+                
                 print(f"Rendered: {svg_p}")
-                last_png = str(png_p)
+                last_png = str(debug_png_p)
                 self.lm.log_output(i, str(svg_p), str(png_p))
             except Exception as e:
                 import traceback
                 traceback.print_exc()
                 print(f"Engine Error: {e}")
-                history.append({"role": "user", "content": f"ENGINE ERROR: {e}. Fix geometry."})
+                compressed_history.append({"role": "user", "content": f"ENGINE ERROR: {e}. Fix geometry."})
                 continue
 
             # 4. Art Director Pass
             print("Art Director: Inspecting...")
-            vlm_json = self.vlm.get_critique(prompt, str(last_png))
+            vlm_json = self.vlm.get_critique(prompt, str(last_png), metadata=state_summary)
             
-            # 5. History Update
-            history.append({"role": "assistant", "content": plan.model_dump_json()})
-            history.append({"role": "user", "content": f"VISUAL FEEDBACK FOR CYCLE {i}:\n{vlm_json}"})
+            # 5. History Update (Compressed JSON)
+            # We use a compact JSON string to keep the model in JSON-mode while satisfying the compression request
+            assist_content = plan.model_dump_json()
+            user_content = f"VISUAL FEEDBACK FOR CYCLE {i}:\n{vlm_json}\n\nEXACT RESOLVED STATE:\n{state_summary}"
             
-            self.lm.log_event("assistant", history[-2]["content"])
-            self.lm.log_event("user", history[-1]["content"])
+            compressed_history.append({"role": "assistant", "content": assist_content})
+            compressed_history.append({"role": "user", "content": user_content})
+            
+            self.lm.log_event("assistant", assist_content)
+            self.lm.log_event("user", user_content)
 
         self.lm.ledger.status = "completed"
         self.lm._persist()

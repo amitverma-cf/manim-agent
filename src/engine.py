@@ -88,22 +88,15 @@ def create_bezier_path(d: str) -> skia.Path:
             else:
                 break # Unsupported or end of args
     
-    # Path Centering
-    if not path.isEmpty():
-        bounds = path.getBounds()
-        cx, cy = bounds.centerX(), bounds.centerY()
-        matrix = skia.Matrix()
-        matrix.setTranslate(-cx, -cy)
-        path.transform(matrix)
-    
+    # Path Centering - REMOVED to allow absolute SVG coordinates
     return path
 
 class ResolvedShape:
     def __init__(self, s: Shape, g: skia.Path):
         self.shape_def = s
-        self.local_geometry = g # Centered path
+        self.local_geometry = g # Original path from d string
         self.world_geometry: Optional[skia.Path] = None
-        self.origin = np.array([500.0, 500.0], dtype=float)
+        self.origin = np.array([0.0, 0.0], dtype=float) # Default to 0,0 for absolute positioning
         self.rotation_degrees = 0.0
         self.total_scale = np.array([1.0, 1.0], dtype=float)
         self.is_visible = s.is_visible
@@ -139,57 +132,59 @@ def resolve_scene(shapes: List[Shape]) -> Tuple[Dict[str, ResolvedShape], List[D
         a = sd.anchor
         
         if not a or not a.target:
-            res.origin = np.array([float(a.offset_x) if a else 500.0, 
-                                   float(a.offset_y) if a else 500.0], dtype=float)
+            # Root shapes use absolute coordinates plus any offset
+            res.origin = np.array([float(a.offset_x) if a else 0.0, 
+                                   float(a.offset_y) if a else 0.0], dtype=float)
             res.rotation_degrees = float(sd.rotation)
             s_val = sd.scale
             res.total_scale = np.array(s_val, dtype=float) if isinstance(s_val, list) else np.array([float(s_val), float(s_val)], dtype=float)
         elif a.target in resolved:
             parent = resolved[a.target]
-            # Convert skia.Rect to tuple for util helper
-            pb = parent.local_geometry.getBounds()
+            # Parent World Bounds
+            if parent.world_geometry:
+                pb = parent.world_geometry.getBounds()
+            else:
+                # Fallback if parent not yet transformed (shouldn't happen with topo sort)
+                pb = parent.local_geometry.getBounds()
+            
             parent_bounds = (pb.fLeft, pb.fTop, pb.fRight, pb.fBottom)
+            ga_raw = get_anchor_point_local(parent_bounds, a.point)
+            ga = np.array([ga_raw[0], ga_raw[1]], dtype=float)
             
-            al_raw = get_anchor_point_local(parent_bounds, a.point)
-            al_vec = np.array([al_raw[0], al_raw[1]], dtype=float)
-            
-            # Global Anchor (Parent Space)
-            rot_rad = np.radians(parent.rotation_degrees)
-            c, s_rad = np.cos(rot_rad), np.sin(rot_rad)
-            p_rot_mat = np.array([[c, -s_rad], [s_rad, c]])
-            
-            ga = parent.origin + (p_rot_mat @ (al_vec * parent.total_scale))
-            
-            # Child Anchor
+            # Child Local Anchor (from original coordinates)
             cb = res.local_geometry.getBounds()
-            child_bounds = (cb.fLeft, cb.fTop, cb.fRight, cb.fBottom)
-            cal_raw = get_anchor_point_local(child_bounds, a.child_point)
-            cav = np.array([cal_raw[0], cal_raw[1]], dtype=float)
+            child_local_bounds = (cb.fLeft, cb.fTop, cb.fRight, cb.fBottom)
+            cla_raw = get_anchor_point_local(child_local_bounds, a.child_point)
+            cla = np.array([cla_raw[0], cla_raw[1]], dtype=float)
             
             res.rotation_degrees = parent.rotation_degrees + float(sd.rotation)
             sc_val = sd.scale
             sc_vec = np.array(sc_val, dtype=float) if isinstance(sc_val, list) else np.array([float(sc_val), float(sc_val)], dtype=float)
             res.total_scale = parent.total_scale * sc_vec
             
-            # World offset calculation
+            # The shift needed to move the child's local anchor to the parent's world anchor
+            # plus the user offset
             off_vec = np.array([float(a.offset_x), float(a.offset_y)], dtype=float)
-            
-            res_rot_rad = np.radians(res.rotation_degrees)
-            rc, rs = np.cos(res_rot_rad), np.sin(res_rot_rad)
-            res_rot_mat = np.array([[rc, -rs], [rs, rc]])
-            
-            res.origin = ga + (p_rot_mat @ (off_vec * parent.total_scale)) - (res_rot_mat @ (cav * res.total_scale))
+            res.origin = ga + off_vec - cla
 
-    # 4. Process Booleans and Final World Geometry
-    # (Topological sort for booleans omitted for brevity in this compression, assuming flat or sequential deps)
+    # 4. Final World Geometry
     for sid in order:
         res = resolved[sid]
         if res.local_geometry.isEmpty(): continue
         
+        # We need to rotate/scale around the local anchor point? 
+        # Actually, simpler to just translate to origin.
+        cb = res.local_geometry.getBounds()
+        cx, cy = cb.centerX(), cb.centerY()
+        
         matrix = skia.Matrix()
-        matrix.setRotate(res.rotation_degrees)
+        # 1. Move to local center
+        matrix.setTranslate(-cx, -cy)
+        # 2. Apply rotation/scale
+        matrix.postRotate(res.rotation_degrees)
         matrix.postScale(res.total_scale[0], res.total_scale[1])
-        matrix.postTranslate(res.origin[0], res.origin[1])
+        # 3. Move to world position (origin + local center)
+        matrix.postTranslate(res.origin[0] + cx, res.origin[1] + cy)
         
         world_path = skia.Path(res.local_geometry)
         world_path.transform(matrix)

@@ -13,15 +13,28 @@ class VLMClient:
     def __init__(self, model_name: str = None):
         self.model = model_name or os.getenv("LLM_MODEL", "gpt-4o")
         self.client = OpenAI(api_key=os.getenv("LLM_API_KEY"), base_url=os.getenv("LLM_BASE_URL"))
-
-    def get_critique(self, prompt: str, image_path: str) -> str:
+    def get_critique(self, prompt: str, image_path: str, metadata: str = "") -> str:
         if not os.path.exists(image_path): return json.dumps({"approved": False, "analysis": "No image"})
         with open(image_path, "rb") as f: img_b64 = base64.b64encode(f.read()).decode('utf-8')
-        sys_p = f"You are the Art Director. Critique this rendered graphic against: '{prompt}'. Rules: 1. Specific geometric advice. 2. JSON ONLY."
+        sys_p = (
+            "You are the Art Director. You MUST provide a STRICT NUMERICAL critique. "
+            "The image has a 10x10 coordinate grid with absolute pixel (XxY) labels in blue. "
+            "Shapes have red bounding boxes with black labels: ID(cx:Xxcy:YxWxH). "
+            f"Critique against: '{prompt}'. "
+            "REQUIRED JSON FORMAT:\n"
+            "{\n"
+            "  \"analysis\": \"Prose analysis using specific blue XxY pixel coordinates and shape IDs.\",\n"
+            "  \"corrections\": [\n"
+            "    {\"id\": \"shape_id\", \"instruction\": \"Move cx:500xcy:500 to 562x500\", \"grid_box\": \"400x400\"}\n"
+            "  ]\n"
+            "}\n"
+            "Rules: 1. Use XxY format for ALL spatial references. 2. Reference the specific blue grid boxes by their XxY labels. 3. JSON ONLY."
+        )
+        user_text = f"Critique this design numerically using the provided grid and metadata labels. \n\nEXACT SHAPE METADATA:\n{metadata}"
         payload = {
             "model": self.model, "max_tokens": 1024, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": sys_p}, 
-                         {"role": "user", "content": [{"type": "text", "text": "Analyze JSON."}, 
+                         {"role": "user", "content": [{"type": "text", "text": user_text}, 
                                                      {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_b64}"}}]}]
         }
         try:
@@ -49,4 +62,5 @@ def log_llm_transaction(req: Any, resp: Any):
             with open(f, "r") as j: logs = json.load(j)
         except: pass
     logs.append({"request": req, "response": resp})
-    with open(f, "w") as j: json.dump(logs[-50:], j, indent=2)
+    # Maintain last 100 transactions for deeper debugging
+    with open(f, "w") as j: json.dump(logs[-100:], j, indent=2)

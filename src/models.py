@@ -77,6 +77,18 @@ class StrategicPlan(BaseModel):
 class StrategicDelta(BaseModel):
     shapes: List[ToolShape] = Field(..., description="The complete cumulative list of shapes.")
 
+class ResolvedMetadata(BaseModel):
+    id: str
+    cx: float
+    cy: float
+    w: float
+    h: float
+    fill: Optional[str] = None
+    visible: bool = True
+
+    def to_summary(self) -> str:
+        return f"[{self.id}: center={self.cx:.0f}x{self.cy:.0f}, size={self.w:.0f}x{self.h:.0f}, fill={self.fill or 'none'}]"
+
 # --- Ledger Models ---
 
 class SessionLedger(BaseModel):
@@ -84,3 +96,4 @@ class SessionLedger(BaseModel):
     status: Literal["active", "completed", "failed"] = "active"
     history: List[Dict[str, Any]] = Field(default_factory=list)
     output_files: List[Dict[str, Any]] = Field(default_factory=list)
+    compressed_history: List[str] = Field(default_factory=list)
