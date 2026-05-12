@@ -8,7 +8,7 @@ def render_scene(resolved_shapes: Dict[str, ResolvedShape], output_svg_path: str
     surface = skia.Surface(1000, 1000)
     with surface as canvas:
         canvas.clear(skia.ColorWHITE)
-        _draw_to_canvas(canvas, resolved_shapes)
+        _draw_scene(canvas, resolved_shapes)
     
     image = surface.makeImageSnapshot()
     image.save(output_png_path, skia.kPNG)
@@ -16,15 +16,16 @@ def render_scene(resolved_shapes: Dict[str, ResolvedShape], output_svg_path: str
     # 2. Vector Rendering (SVG)
     stream = skia.FILEWStream(output_svg_path)
     canvas = skia.SVGCanvas.Make(skia.Rect.MakeWH(1000, 1000), stream)
-    _draw_to_canvas(canvas, resolved_shapes)
-    del canvas 
+    if canvas:
+        _draw_scene(canvas, resolved_shapes)
+        del canvas # Force flush and close of the SVG stream
 
 def render_debug_scene(resolved_shapes: Dict[str, ResolvedShape], output_png_path: str):
     """Renders a version with a 10x10 grid and shape labels for the VLM."""
     surface = skia.Surface(1000, 1000)
     with surface as canvas:
         canvas.clear(skia.ColorWHITE)
-        _draw_to_canvas(canvas, resolved_shapes)
+        _draw_scene(canvas, resolved_shapes)
         _draw_vlm_overlay(canvas, resolved_shapes)
     
     image = surface.makeImageSnapshot()
@@ -62,6 +63,7 @@ def _draw_vlm_overlay(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedSh
 
     for sid, res in resolved_shapes.items():
         if not res.world_geometry: continue
+        if not res.is_visible: continue # Do not draw overlay for invisible/boolean shapes
         
         bounds = res.world_geometry.getBounds()
         canvas.drawRect(bounds, box_paint)
@@ -81,23 +83,21 @@ def _draw_vlm_overlay(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedSh
         
         canvas.drawString(label_str, bounds.fLeft + 2, label_y - 4, shape_font, shape_text_paint)
 
-def _draw_to_canvas(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedShape]):
+def _draw_scene(canvas: skia.Canvas, resolved_shapes: Dict[str, ResolvedShape]):
     for sid, res in resolved_shapes.items():
         if not res.is_visible or not res.world_geometry:
             continue
             
-        paint = skia.Paint()
-        paint.setAntiAlias(True)
-        
-        # Color & Opacity
-        color_hex = res.shape_def.style.fill or "#000000"
         opacity = res.shape_def.style.opacity or 1.0
-        sk_color = _hex_to_skcolor(color_hex, opacity)
         
         # Fill
-        paint.setStyle(skia.Paint.kFill_Style)
-        paint.setColor(sk_color)
-        canvas.drawPath(res.world_geometry, paint)
+        color_hex = res.shape_def.style.fill
+        if color_hex and color_hex != "none":
+            fill_paint = skia.Paint()
+            fill_paint.setAntiAlias(True)
+            fill_paint.setStyle(skia.Paint.kFill_Style)
+            fill_paint.setColor(_hex_to_skcolor(color_hex, opacity))
+            canvas.drawPath(res.world_geometry, fill_paint)
         
         # Stroke
         stroke_hex = res.shape_def.style.stroke

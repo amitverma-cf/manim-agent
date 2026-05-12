@@ -3,16 +3,19 @@ import base64
 import json
 import math
 import numpy as np
-from typing import Optional, List, Dict, Any, Tuple, Union
+from typing import Optional, List, Dict, Any, Tuple, Union, cast
 from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
 
 class VLMClient:
-    def __init__(self, model_name: str = None):
-        self.model = model_name or os.getenv("LLM_MODEL", "gpt-4o")
-        self.client = OpenAI(api_key=os.getenv("LLM_API_KEY"), base_url=os.getenv("LLM_BASE_URL"))
+    def __init__(self, model_name: Optional[str] = None):
+        self.model = model_name or os.getenv("LLM_MODEL") or "gpt-4o"
+        self.client = OpenAI(
+            api_key=os.getenv("LLM_API_KEY") or "EMPTY", 
+            base_url=os.getenv("LLM_BASE_URL") or "https://api.openai.com/v1"
+        )
     def get_critique(self, prompt: str, image_path: str, metadata: str = "") -> str:
         if not os.path.exists(image_path): return json.dumps({"approved": False, "analysis": "No image"})
         with open(image_path, "rb") as f: img_b64 = base64.b64encode(f.read()).decode('utf-8')
@@ -52,15 +55,16 @@ def get_anchor_point_local(b: Tuple[float, float, float, float], p: str) -> Tupl
     minx, miny, maxx, maxy = b; cx, cy = (minx+maxx)/2, (miny+maxy)/2
     m = {"center":(cx,cy), "n":(cx,miny), "s":(cx,maxy), "e":(maxx,cy), "w":(minx,cy), 
          "ne":(maxx,miny), "nw":(minx,miny), "se":(maxx,maxy), "sw":(minx,maxy)}
-    return m.get(p, (cx,cy))
+    if p not in m:
+        raise KeyError(f"Invalid anchor point '{p}'. Must be one of {list(m.keys())}")
+    return m[p]
+
+_LLM_LOG_CALLBACK = None
+
+def set_llm_log_callback(callback):
+    global _LLM_LOG_CALLBACK
+    _LLM_LOG_CALLBACK = callback
 
 def log_llm_transaction(req: Any, resp: Any):
-    f = "debug_llm_response.json"
-    logs = []
-    if os.path.exists(f):
-        try:
-            with open(f, "r") as j: logs = json.load(j)
-        except: pass
-    logs.append({"request": req, "response": resp})
-    # Maintain last 100 transactions for deeper debugging
-    with open(f, "w") as j: json.dump(logs[-100:], j, indent=2)
+    if _LLM_LOG_CALLBACK:
+        _LLM_LOG_CALLBACK({"request": req, "response": resp})

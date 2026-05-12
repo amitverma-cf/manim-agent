@@ -11,7 +11,15 @@ def main():
     args = parser.parse_args()
     
     pipeline = Pipeline(output_root=args.output)
-    asyncio.run(pipeline.run(args.prompt, max_cycles=args.cycles))
+    try:
+        asyncio.run(pipeline.run(args.prompt, max_cycles=args.cycles))
+    except KeyboardInterrupt:
+        print("\nSession interrupted by user.")
+        pipeline.lm._persist()
+    except Exception as e:
+        print(f"\nSession failed with exception: {e}")
+        pipeline.lm._persist()
+        raise
 
 if __name__ == "__main__":
     main()
