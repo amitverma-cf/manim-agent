@@ -2,6 +2,14 @@
 
 SVG Agent is a sophisticated multi-agent system designed to generate and iteratively refine vector graphics through **Numerical Spatial Reasoning**. Unlike standard text-to-image models that generate static rasters, this agent thinks in geometric primitives, constraints, and deterministic resolution.
 
+## Team: **Group 32** - Domain B: **Agentic AI**
+- Jayanth Reddy Yerabolu (SE23UCSE080)
+- Beerelli Anvesh (SE23UCSE035)
+- Amit Verma (SE23UCSE020)
+- Sutrave Tanishq (SE23UCSE168)
+- Nagarjun Maharana (SE23UCSE115)
+
+
 ## 🚀 Key Features
 
 - **Iterative Design Loop**: A "Think-Code-Critique" cycle where a Strategist plans, a Coder implements, and an Art Director (VLM) evaluates.
